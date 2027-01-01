@@ -20,6 +20,10 @@ module Fluent::Plugin
 
     helpers :thread, :http_server
 
+    # gRPC takes the limit as a 32-bit signed integer, and a negative value disables it.
+    GRPC_MESSAGE_SIZE_LIMIT_RANGE = (0..((2**31) - 1))
+    private_constant :GRPC_MESSAGE_SIZE_LIMIT_RANGE
+
     desc "The tag of the event."
     config_param :tag, :string
 
@@ -40,6 +44,8 @@ module Fluent::Plugin
       config_param :bind, :string, default: "0.0.0.0"
       desc "The port to listen to."
       config_param :port, :integer, default: 4317
+      desc "The size limit of the received message. It is also applied to the decompressed message."
+      config_param :message_size_limit, :size, default: 32 * 1024 * 1024
     end
 
     config_section :transport, required: false, multi: false, init: false, param_name: :transport_config do
@@ -57,6 +63,10 @@ module Fluent::Plugin
 
       unless [@http_config, @grpc_config].any?
         raise Fluent::ConfigError, "Please configure either <http> or <grpc> section, or both."
+      end
+
+      if @grpc_config && !GRPC_MESSAGE_SIZE_LIMIT_RANGE.cover?(@grpc_config.message_size_limit)
+        raise Fluent::ConfigError, "message_size_limit must be between 0 and #{GRPC_MESSAGE_SIZE_LIMIT_RANGE.max} bytes"
       end
 
       Opentelemetry::GrpcTLS.validate_server!(@transport_config) if @grpc_config
