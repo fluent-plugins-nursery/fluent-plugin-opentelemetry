@@ -191,7 +191,7 @@ module Fluent::Plugin
 
       # <match **> also receives the warning about skipped records as a log event. Counting it would repeat the warning forever.
       def self.own_warning?(record)
-        record["message"].to_s.include?(SKIPPED_MESSAGE)
+        record["message"].is_a?(String) && record["message"].include?(SKIPPED_MESSAGE)
       end
       private_class_method :own_warning?
     end

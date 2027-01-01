@@ -141,13 +141,15 @@ class Fluent::Plugin::OpentelemetryOutputTest < Test::Unit::TestCase
     assert_equal(1, d.logs.grep(/Skipped invalid records/).size)
   end
 
-  def test_warn_about_record_similar_to_its_own_warning
+  data("similar message" => "Skipped invalid records in import.csv",
+       "message of Hash" => { "log" => "Skipped invalid records (total: 1)" })
+  def test_warn_about_record_similar_to_its_own_warning(message)
     d = create_driver(%[
       <http>
         endpoint "http://127.0.0.1:#{@port}"
       </http>
     ])
-    d.instance.write([[Fluent::EventTime.now, { "message" => "Skipped invalid records in import.csv" }]])
+    d.instance.write([[Fluent::EventTime.now, { "message" => message }]])
 
     assert_equal(1, d.logs.grep(/Skipped invalid records \(total: 1\): unknown type=1/).size)
   end
