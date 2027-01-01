@@ -257,6 +257,8 @@ Currently, this plugin is reducing I/O load by combining data within a chunk and
 Depending on the configuration of your OpenTelemetry Collector or downstream backend (e.g., maximum request body size limits), an 8MB chunk might be rejected with a `413 Payload Too Large` error.
 If you encounter this error in your Fluentd logs, please adjust (decrease) the `chunk_limit_size` in your `<buffer>` section.
 
+A gRPC receiver usually accepts up to 4MB per message, and returns `RESOURCE_EXHAUSTED` for a larger one. Set `chunk_limit_size 4m`, or raise the limit of the receiver, such as `max_recv_msg_size_mib` of OpenTelemetry Collector. Note that Fluentd rejects a single event that is larger than `chunk_limit_size`.
+
 Refer [Config: Buffer Section](https://docs.fluentd.org/configuration/buffer-section)
 
 #### Example
