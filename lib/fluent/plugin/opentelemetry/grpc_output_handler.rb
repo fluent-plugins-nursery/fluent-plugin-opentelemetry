@@ -9,6 +9,7 @@ require "opentelemetry/proto/collector/trace/v1/trace_service_services_pb"
 
 require "fluent/plugin/opentelemetry/constant"
 require "fluent/plugin/opentelemetry/grpc_tls"
+require "fluent/plugin/opentelemetry/request"
 require "google/protobuf"
 require "google/protobuf/well_known_types"
 require "google/rpc/error_details_pb"
@@ -24,8 +25,7 @@ class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
         @stub = Opentelemetry::Proto::Collector::Logs::V1::LogsService::Stub.new(host, creds, **kw)
       end
 
-      def export(json, **kw)
-        message = Opentelemetry::Proto::Collector::Logs::V1::ExportLogsServiceRequest.decode_json(json, ignore_unknown_fields: true)
+      def export(message, **kw)
         @stub.export(message, **kw)
       end
     end
@@ -35,8 +35,7 @@ class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
         @stub = Opentelemetry::Proto::Collector::Metrics::V1::MetricsService::Stub.new(host, creds, **kw)
       end
 
-      def export(json, **kw)
-        message = Opentelemetry::Proto::Collector::Metrics::V1::ExportMetricsServiceRequest.decode_json(json, ignore_unknown_fields: true)
+      def export(message, **kw)
         @stub.export(message, **kw)
       end
     end
@@ -46,8 +45,7 @@ class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
         @stub = Opentelemetry::Proto::Collector::Trace::V1::TraceService::Stub.new(host, creds, **kw)
       end
 
-      def export(json, **kw)
-        message = Opentelemetry::Proto::Collector::Trace::V1::ExportTraceServiceRequest.decode_json(json, ignore_unknown_fields: true)
+      def export(message, **kw)
         @stub.export(message, **kw)
       end
     end
@@ -77,13 +75,12 @@ class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
   end
 
   def export(record)
-    msg = record["message"]
-
     service = @services[record["type"]]
     raise ::Fluent::UnrecoverableError, "got unknown record type '#{record['type']}'" unless service
 
     begin
-      service.export(msg, deadline: Time.now + @grpc_config.timeout)
+      message = Fluent::Plugin::Opentelemetry::Request.decode_record(record, @logger)
+      service.export(message, deadline: Time.now + @grpc_config.timeout)
     rescue Google::Protobuf::ParseError => e
       # The message format does not comply with the OpenTelemetry protocol.
       raise ::Fluent::UnrecoverableError, e.message

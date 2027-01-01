@@ -8,6 +8,22 @@ require "opentelemetry/proto/collector/trace/v1/trace_service_pb"
 require "google/protobuf"
 
 class Fluent::Plugin::Opentelemetry::Request
+  MESSAGE_CLASSES = {
+    Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS => Opentelemetry::Proto::Collector::Logs::V1::ExportLogsServiceRequest,
+    Fluent::Plugin::Opentelemetry::RECORD_TYPE_METRICS => Opentelemetry::Proto::Collector::Metrics::V1::ExportMetricsServiceRequest,
+    Fluent::Plugin::Opentelemetry::RECORD_TYPE_TRACES => Opentelemetry::Proto::Collector::Trace::V1::ExportTraceServiceRequest
+  }.freeze
+  private_constant :MESSAGE_CLASSES
+
+  def self.decode_record(record, logger)
+    message_class = MESSAGE_CLASSES.fetch(record["type"])
+    message_class.decode_json(record["message"])
+  rescue Google::Protobuf::ParseError => e
+    message = message_class.decode_json(record["message"], ignore_unknown_fields: true)
+    logger.warn("ignored unknown fields or enum names, and the receiver does not get them", type: record["type"], error: e.message)
+    message
+  end
+
   class Logs
     def initialize(body, ignore_unknown_fields: true)
       @request =
