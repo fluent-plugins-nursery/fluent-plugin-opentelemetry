@@ -77,7 +77,7 @@ module Fluent::Plugin::Opentelemetry
 
     def run(logs:, metrics:, traces:)
       server_args = { "grpc.max_receive_message_length" => @grpc_config.message_size_limit }
-      @server = GRPC::RpcServer.new(server_args: server_args, interceptors: [ExceptionInterceptor.new(@logger)])
+      @server = GRPC::RpcServer.new(pool_size: @grpc_config.thread_pool_size, server_args: server_args, interceptors: [ExceptionInterceptor.new(@logger)])
       @server.add_http2_port("#{@grpc_config.bind}:#{@grpc_config.port}", @credentials)
 
       logs_handler = ServiceHandler::Logs.new
