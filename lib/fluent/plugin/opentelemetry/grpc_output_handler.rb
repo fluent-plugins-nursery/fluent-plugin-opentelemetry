@@ -25,7 +25,7 @@ class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
       end
 
       def export(json, **kw)
-        message = Opentelemetry::Proto::Collector::Logs::V1::ExportLogsServiceRequest.decode_json(json)
+        message = Opentelemetry::Proto::Collector::Logs::V1::ExportLogsServiceRequest.decode_json(json, ignore_unknown_fields: true)
         @stub.export(message, **kw)
       end
     end
@@ -36,7 +36,7 @@ class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
       end
 
       def export(json, **kw)
-        message = Opentelemetry::Proto::Collector::Metrics::V1::ExportMetricsServiceRequest.decode_json(json)
+        message = Opentelemetry::Proto::Collector::Metrics::V1::ExportMetricsServiceRequest.decode_json(json, ignore_unknown_fields: true)
         @stub.export(message, **kw)
       end
     end
@@ -47,7 +47,7 @@ class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
       end
 
       def export(json, **kw)
-        message = Opentelemetry::Proto::Collector::Trace::V1::ExportTraceServiceRequest.decode_json(json)
+        message = Opentelemetry::Proto::Collector::Trace::V1::ExportTraceServiceRequest.decode_json(json, ignore_unknown_fields: true)
         @stub.export(message, **kw)
       end
     end
