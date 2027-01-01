@@ -121,6 +121,39 @@ class Fluent::Plugin::OpentelemetryOutputTest < Test::Unit::TestCase
     d.instance_shutdown
   end
 
+  data("without type" => {},
+       "with type added by a filter" => { "type" => Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS })
+  def test_do_not_repeat_warning_for_its_own_log_event(added_by_filter)
+    d = create_driver(%[
+      @id my_output
+      <http>
+        endpoint "http://127.0.0.1:#{@port}"
+      </http>
+    ])
+    d.instance.write([[Fluent::EventTime.now, { "message" => "fluentd worker is now running worker=0" }]])
+    warnings = d.logs.grep(/Skipped invalid records/)
+    assert_equal(1, warnings.size)
+
+    # The log event does not have the time and the log level.
+    message = warnings.first.chomp.sub(/\A.*?\[warn\]: /, "")
+    assert_equal("[my_output] Skipped invalid records (total: 1): unknown type=1 (nil)", message)
+    d.instance.write([[Fluent::EventTime.now, { "message" => message, **added_by_filter }]])
+    assert_equal(1, d.logs.grep(/Skipped invalid records/).size)
+  end
+
+  data("similar message" => "Skipped invalid records in import.csv",
+       "message of Hash" => { "log" => "Skipped invalid records (total: 1)" })
+  def test_warn_about_record_similar_to_its_own_warning(message)
+    d = create_driver(%[
+      <http>
+        endpoint "http://127.0.0.1:#{@port}"
+      </http>
+    ])
+    d.instance.write([[Fluent::EventTime.now, { "message" => message }]])
+
+    assert_equal(1, d.logs.grep(/Skipped invalid records \(total: 1\): unknown type=1/).size)
+  end
+
   def test_truncate_sample_in_aggregated_warning
     d = create_driver(%[
       <http>

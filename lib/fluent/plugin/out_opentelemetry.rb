@@ -110,6 +110,8 @@ module Fluent::Plugin
         Opentelemetry::RECORD_TYPE_METRICS => "resourceMetrics",
         Opentelemetry::RECORD_TYPE_TRACES => "resourceSpans"
       }.freeze
+      SKIPPED_MESSAGE = "Skipped invalid records (total: "
+      private_constant :SKIPPED_MESSAGE
 
       class InvalidRecords
         MAX_SAMPLE_BYTESIZE = 100
@@ -148,14 +150,14 @@ module Fluent::Plugin
           record_type = record["type"]
           resource_key = RESOURCE_KEY_MAP[record_type]
           unless resource_key
-            invalid["unknown type"].add(record_type.inspect)
+            invalid["unknown type"].add(record_type.inspect) unless own_warning?(record)
             next
           end
 
           begin
             record["message"] = JSON.parse(record["message"])
           rescue JSON::ParserError, TypeError => e
-            invalid["broken message"].add(e.message)
+            invalid["broken message"].add(e.message) unless own_warning?(record)
             next
           end
 
@@ -176,7 +178,7 @@ module Fluent::Plugin
         unless invalid.empty?
           logger.warn do
             details = invalid.map { |reason, records| "#{reason}=#{records}" }
-            "Skipped invalid records (total: #{invalid.values.sum(&:count)}): #{details.join(', ')}"
+            "#{SKIPPED_MESSAGE}#{invalid.values.sum(&:count)}): #{details.join(', ')}"
           end
         end
 
@@ -186,6 +188,12 @@ module Fluent::Plugin
         end
         merged_records
       end
+
+      # <match **> also receives the warning about skipped records as a log event. Counting it would repeat the warning forever.
+      def self.own_warning?(record)
+        record["message"].is_a?(String) && record["message"].include?(SKIPPED_MESSAGE)
+      end
+      private_class_method :own_warning?
     end
   end
 end
