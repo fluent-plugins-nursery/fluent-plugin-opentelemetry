@@ -53,6 +53,11 @@ module Fluent::Plugin
       desc "The endpoint"
       config_param :endpoint, :string, default: "127.0.0.1:4317"
 
+      desc "The list of retryable gRPC status codes"
+      # Ref. https://opentelemetry.io/docs/specs/otlp/#failures
+      config_param :retryable_status_codes, :array, value_type: :string,
+                                                    default: %w[CANCELLED DEADLINE_EXCEEDED ABORTED OUT_OF_RANGE UNAVAILABLE DATA_LOSS]
+
       desc "Compress request body"
       config_param :compress, :enum, list: %i[text gzip], default: :text
 

@@ -28,14 +28,15 @@ Ref. https://github.com/open-telemetry/opentelemetry-proto/blob/main/docs/specif
   - [ ] [MUST] The client MUST NOT retry the request when it receives a partial success response where the partial_success is populated.
   - [ ] [SHOULD] The server SHOULD populate the error_message field with a human-readable error message in English.
 - Failures
-  - [ ] [MUST] Not-retryable errors indicate that telemetry data processing failed, and the client MUST NOT retry sending the same telemetry data. The client MUST drop the telemetry data.
+  - [x] [MUST] Not-retryable errors indicate that telemetry data processing failed, and the client MUST NOT retry sending the same telemetry data. The client MUST drop the telemetry data.
   - [ ] [MUST] The server MUST indicate retryable errors using code Unavailable.
   - [ ] [SHOULD] Retryable errors indicate that telemetry data processing failed, and the client SHOULD record the error and may retry exporting the same data.
   - [ ] [SHOULD] The client SHOULD maintain a counter of such dropped data.
-  - [ ] [SHOULD] The client SHOULD interpret gRPC status codes as retryable or not-retryable according to the following table.
+  - [x] [SHOULD] The client SHOULD interpret gRPC status codes as retryable or not-retryable according to the following table.
   - [x] [SHOULD] When retrying, the client SHOULD implement an exponential backoff strategy.
      * NOTE: Fluentd's retry mechanism has `retry_type: exponential_backoff` by default.
-  - [ ] [SHOULD] The client SHOULD interpret RESOURCE_EXHAUSTED code as retryable only if the server signals that the recovery from resource exhaustion is possible.
+  - [x] [SHOULD] The client SHOULD interpret RESOURCE_EXHAUSTED code as retryable only if the server signals that the recovery from resource exhaustion is possible.
+     * NOTE: `retry_delay` in `RetryInfo` is not used. Fluentd decides the interval.
 
 ### OTLP/gRPC Throttling
 - [ ] [MUST] The client MUST then throttle itself to avoid overwhelming the server.
