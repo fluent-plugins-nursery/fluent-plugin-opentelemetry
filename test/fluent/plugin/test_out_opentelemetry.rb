@@ -121,6 +121,25 @@ class Fluent::Plugin::OpentelemetryOutputTest < Test::Unit::TestCase
     d.instance_shutdown
   end
 
+  def test_do_not_repeat_warning_for_its_own_log_event
+    d = create_driver(%[
+      <http>
+        endpoint "http://127.0.0.1:#{@port}"
+      </http>
+    ])
+    d.run(default_tag: "fluent.warn", shutdown: false) do
+      d.feed({ "message" => "fluentd worker is now running worker=0" })
+    end
+    warnings = d.instance.log.out.logs.grep(/Skipped invalid records/)
+    assert_equal(1, warnings.size)
+    assert_include(warnings.first, "total: 1")
+
+    d.instance.write([[Fluent::EventTime.now, { "message" => warnings.first }]])
+    assert_equal(1, d.instance.log.out.logs.grep(/Skipped invalid records/).size)
+  ensure
+    d.instance_shutdown
+  end
+
   def test_truncate_sample_in_aggregated_warning
     d = create_driver(%[
       <http>

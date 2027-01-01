@@ -110,6 +110,8 @@ module Fluent::Plugin
         Opentelemetry::RECORD_TYPE_METRICS => "resourceMetrics",
         Opentelemetry::RECORD_TYPE_TRACES => "resourceSpans"
       }.freeze
+      SKIPPED_MESSAGE = "Skipped invalid records"
+      private_constant :SKIPPED_MESSAGE
 
       class InvalidRecords
         MAX_SAMPLE_BYTESIZE = 100
@@ -148,7 +150,8 @@ module Fluent::Plugin
           record_type = record["type"]
           resource_key = RESOURCE_KEY_MAP[record_type]
           unless resource_key
-            invalid["unknown type"].add(record_type.inspect)
+            # <match **> also receives the warning below as a log event. Counting it would repeat the warning forever.
+            invalid["unknown type"].add(record_type.inspect) unless record["message"].to_s.include?(SKIPPED_MESSAGE)
             next
           end
 
@@ -176,7 +179,7 @@ module Fluent::Plugin
         unless invalid.empty?
           logger.warn do
             details = invalid.map { |reason, records| "#{reason}=#{records}" }
-            "Skipped invalid records (total: #{invalid.values.sum(&:count)}): #{details.join(', ')}"
+            "#{SKIPPED_MESSAGE} (total: #{invalid.values.sum(&:count)}): #{details.join(', ')}"
           end
         end
 
