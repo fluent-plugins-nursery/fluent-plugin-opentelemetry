@@ -36,6 +36,7 @@ Ref. https://github.com/open-telemetry/opentelemetry-proto/blob/main/docs/specif
   - [x] [SHOULD] When retrying, the client SHOULD implement an exponential backoff strategy.
      * NOTE: Fluentd's retry mechanism has `retry_type: exponential_backoff` by default.
   - [x] [SHOULD] The client SHOULD interpret RESOURCE_EXHAUSTED code as retryable only if the server signals that the recovery from resource exhaustion is possible.
+     * NOTE: `retry_delay` in `RetryInfo` is not used. Fluentd decides the interval.
 
 ### OTLP/gRPC Throttling
 - [ ] [MUST] The client MUST then throttle itself to avoid overwhelming the server.

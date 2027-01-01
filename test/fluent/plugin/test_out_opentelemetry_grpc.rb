@@ -182,21 +182,30 @@ if defined?(GRPC)
     end
 
     sub_test_case "error response" do
-      def retry_info_metadata
+      def retry_info_status
         retry_info = Google::Rpc::RetryInfo.new(retry_delay: Google::Protobuf::Duration.new(seconds: 1))
         status = Google::Rpc::Status.new(
           code: GRPC::Core::StatusCodes::RESOURCE_EXHAUSTED,
           message: "error",
           details: [Google::Protobuf::Any.pack(retry_info)]
         )
-        { "grpc-status-details-bin" => Google::Rpc::Status.encode(status) }
+        Google::Rpc::Status.encode(status)
       end
 
-      def write_logs_with_error(error)
+      def config_with_retryable_status_codes(codes)
+        <<~CONFIG
+          <grpc>
+            endpoint "127.0.0.1:#{@port}"
+            retryable_status_codes #{codes}
+          </grpc>
+        CONFIG
+      end
+
+      def write_logs_with_error(error, conf = config)
         @log_service.error = error
         event = { "type" => Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, "message" => TestData::JSON::LOGS }
 
-        create_driver.instance.write([[Fluent::EventTime.now, event]])
+        create_driver(conf).instance.write([[Fluent::EventTime.now, event]])
       end
 
       data(
@@ -226,16 +235,43 @@ if defined?(GRPC)
         "INTERNAL" => GRPC::Internal
       )
       def test_unrecoverable_error(error_class)
-        message = "got unrecoverable error response from '127.0.0.1:#{@port}', #{error_class}: error"
+        error = assert_raise(Fluent::UnrecoverableError) do
+          write_logs_with_error(error_class.new("reason"))
+        end
+        assert_match(/got unrecoverable error response from '127.0.0.1:#{@port}', #{error_class}: .*reason/, error.message)
+      end
 
-        assert_raise(Fluent::UnrecoverableError.new(message)) do
-          write_logs_with_error(error_class.new("error"))
+      data("single trailer" => 1, "duplicated trailer" => 2)
+      def test_resource_exhausted_with_retry_info_is_retryable(count)
+        metadata = { "grpc-status-details-bin" => [retry_info_status] * count }
+
+        assert_raise(GRPC::ResourceExhausted) do
+          write_logs_with_error(GRPC::ResourceExhausted.new("error", metadata))
         end
       end
 
-      def test_resource_exhausted_with_retry_info_is_retryable
-        assert_raise(GRPC::ResourceExhausted) do
-          write_logs_with_error(GRPC::ResourceExhausted.new("error", retry_info_metadata))
+      def test_resource_exhausted_with_broken_status_details
+        assert_raise(Fluent::UnrecoverableError) do
+          write_logs_with_error(GRPC::ResourceExhausted.new("error", { "grpc-status-details-bin" => "broken" }))
+        end
+      end
+
+      data("UNKNOWN" => GRPC::Unknown, "RESOURCE_EXHAUSTED" => GRPC::ResourceExhausted)
+      def test_retryable_status_codes(error_class)
+        assert_raise(error_class) do
+          write_logs_with_error(error_class.new("error"), config_with_retryable_status_codes("UNKNOWN,RESOURCE_EXHAUSTED"))
+        end
+      end
+
+      def test_retryable_status_codes_replaces_default
+        assert_raise(Fluent::UnrecoverableError) do
+          write_logs_with_error(GRPC::Unavailable.new("error"), config_with_retryable_status_codes("UNKNOWN"))
+        end
+      end
+
+      def test_unknown_name_in_retryable_status_codes
+        assert_raise(Fluent::ConfigError.new("unknown gRPC status code 'INVALID' in retryable_status_codes")) do
+          create_driver(config_with_retryable_status_codes("UNAVAILABLE,INVALID"))
         end
       end
     end

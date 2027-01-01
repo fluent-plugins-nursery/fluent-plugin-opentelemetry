@@ -197,18 +197,24 @@ It needs to install `grpc` gem manually to use this feature.
 > [!WARNING]
 > Now, gRPC feature status is experimental.
 
-| parameter         | type    | description                                                          | default          |
-|-------------------|---------|----------------------------------------------------------------------|------------------|
-| endpoint          | string  | The endpoint for gRPC request                                        | `127.0.0.1:4317` |
-| timeout           | integer | The maximum time (seconds) to wait a response from the server        | `60`             |
-| keepalive_time    | integer | The interval in seconds to send gRPC keepalive pings.                | `30`             |
-| keepalive_timeout | integer | The timeout in seconds to wait for a keepalive ping acknowledgement. | `15`             |
+| parameter              | type    | description                                                          | default          |
+|------------------------|---------|----------------------------------------------------------------------|------------------|
+| endpoint               | string  | The endpoint for gRPC request                                        | `127.0.0.1:4317` |
+| retryable_status_codes | array   | The list of retryable gRPC status codes                              | `["CANCELLED", "DEADLINE_EXCEEDED", "ABORTED", "OUT_OF_RANGE", "UNAVAILABLE", "DATA_LOSS"]` |
+| timeout                | integer | The maximum time (seconds) to wait a response from the server        | `60`             |
+| keepalive_time         | integer | The interval in seconds to send gRPC keepalive pings.                | `30`             |
+| keepalive_timeout      | integer | The timeout in seconds to wait for a keepalive ping acknowledgement. | `15`             |
 
 | parameter | type   | description                               | available values | default |
 |-----------|--------|-------------------------------------------|------------------|---------|
 | compress  | enum   | The option to compress gRPC request body  | `text` / `gzip`  | `text`  |
 
-The plugin retries only the gRPC status codes that [the OTLP specification](https://opentelemetry.io/docs/specs/otlp/#failures) defines as retryable. `RESOURCE_EXHAUSTED` is retried only when the server returns `RetryInfo`. Other errors raise UnrecoverableError.
+The default of `retryable_status_codes` follows [the OTLP specification](https://opentelemetry.io/docs/specs/otlp/#failures). `RESOURCE_EXHAUSTED` is also retried when the server returns `RetryInfo`. Other gRPC status codes raise UnrecoverableError. A value you set replaces the default list, so keep the default codes when you add another one.
+
+> [!WARNING]
+> Previous versions retried every gRPC status code. Fluentd does not retry a chunk that got UnrecoverableError. It moves the chunk to `<secondary>` or to the backup directory. It also skips `<secondary>` when that uses `@type opentelemetry`.
+>
+> If the receiver is `in_opentelemetry` of v0.5.4 or earlier, add `UNKNOWN` to `retryable_status_codes`, because it returns `UNKNOWN` when its buffer is full. Add `RESOURCE_EXHAUSTED` to retry when all threads of the receiver are busy.
 
 #### `<transport>` section
 

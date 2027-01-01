@@ -12,18 +12,11 @@ require "fluent/plugin/opentelemetry/grpc_tls"
 require "google/protobuf"
 require "google/protobuf/well_known_types"
 require "google/rpc/error_details_pb"
+require "google/rpc/status_pb"
 
 class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
-  # Ref. https://opentelemetry.io/docs/specs/otlp/#failures
-  RETRYABLE_ERRORS = [
-    GRPC::Cancelled,
-    GRPC::DeadlineExceeded,
-    GRPC::Aborted,
-    GRPC::OutOfRange,
-    GRPC::Unavailable,
-    GRPC::DataLoss
-  ].freeze
-  private_constant :RETRYABLE_ERRORS
+  STATUS_CODES = GRPC::Core::StatusCodes.constants.to_h { |name| [name.to_s, GRPC::Core::StatusCodes.const_get(name)] }.freeze
+  private_constant :STATUS_CODES
 
   class ServiceStub
     class Logs
@@ -64,6 +57,9 @@ class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
     @grpc_config = grpc_config
     @transport_config = transport_config
     @logger = logger
+    @retryable_status_codes = @grpc_config.retryable_status_codes.map do |name|
+      STATUS_CODES.fetch(name) { raise Fluent::ConfigError, "unknown gRPC status code '#{name}' in retryable_status_codes" }
+    end
 
     channel_args = {}
     channel_args = GRPC::Core::CompressionOptions.new({ default_algorithm: :gzip }).to_channel_arg_hash if @grpc_config.compress == :gzip
@@ -92,27 +88,24 @@ class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
     rescue GRPC::BadStatus => e
       raise if retryable?(e)
 
-      raise ::Fluent::UnrecoverableError, "got unrecoverable error response from '#{@grpc_config.endpoint}', #{e.class}: #{e.details}"
+      raise ::Fluent::UnrecoverableError, "got unrecoverable error response from '#{@grpc_config.endpoint}', #{e.class}: #{e.message}"
     end
   end
 
   private
 
   def retryable?(error)
-    case error
-    when *RETRYABLE_ERRORS
-      true
-    when GRPC::ResourceExhausted
-      retry_info?(error)
-    else
-      false
-    end
+    return true if @retryable_status_codes.include?(error.code)
+
+    error.code == GRPC::Core::StatusCodes::RESOURCE_EXHAUSTED && retry_info?(error)
   end
 
   def retry_info?(error)
-    status = error.to_rpc_status
-    return false unless status
-
-    status.details.any? { |detail| detail.is(Google::Rpc::RetryInfo) }
+    # The value is an Array when the peer sends the trailer more than once.
+    Array(error.metadata["grpc-status-details-bin"]).any? do |status|
+      Google::Rpc::Status.decode(status).details.any? { |detail| detail.is(Google::Rpc::RetryInfo) }
+    end
+  rescue Google::Protobuf::ParseError
+    false
   end
 end
