@@ -174,7 +174,7 @@ class Fluent::Plugin::OpentelemetryOutputHttpTest < Test::Unit::TestCase
       end
 
       assert_equal(expected, server_request.body)
-      assert_equal(1, d.logs.grep(/\[warn\]: ignored unknown fields or enum names, .*No such field: unknown_field/).size)
+      assert_equal(1, d.logs.grep(/\[warn\]: ignored unknown fields or enum names, .* error="No such field: unknown_field"/).size)
     end
 
     def test_send_message_contained_unknown_enum_name
@@ -187,7 +187,7 @@ class Fluent::Plugin::OpentelemetryOutputHttpTest < Test::Unit::TestCase
       end
 
       assert_equal(TestData::ProtocolBuffers::LOGS, server_request.body)
-      assert_equal(1, d.logs.grep(/\[warn\]: ignored unknown fields or enum names, .*Unknown enumerator: 'INFO'/).size)
+      assert_equal(1, d.logs.grep(/\[warn\]: ignored unknown fields or enum names, .* error="Unknown enumerator: 'INFO'"/).size)
     end
 
     def test_send_compressed_message

@@ -20,7 +20,9 @@ class Fluent::Plugin::Opentelemetry::Request
     message_class.decode_json(record["message"])
   rescue Google::Protobuf::ParseError => e
     message = message_class.decode_json(record["message"], ignore_unknown_fields: true)
-    logger.warn("ignored unknown fields or enum names, and the receiver does not get them", type: record["type"], error: e.message)
+    # Remove the position, because it differs for each request and ignore_same_log_interval does not work with it.
+    reason = e.message.sub(/\A.*@\d+:\d+: /, "")
+    logger.warn("ignored unknown fields or enum names, and the receiver does not get them", type: record["type"], error: reason)
     message
   end
 

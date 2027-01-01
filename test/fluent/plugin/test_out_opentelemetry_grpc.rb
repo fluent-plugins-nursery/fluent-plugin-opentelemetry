@@ -157,7 +157,7 @@ if defined?(GRPC)
         Fluent::Plugin::Opentelemetry::RECORD_TYPE_TRACES => @trace_service
       }
       assert_equal(expected, services[type].received.to_json)
-      assert_equal(1, d.logs.grep(/\[warn\]: ignored unknown fields or enum names, .*No such field: unknown_field/).size)
+      assert_equal(1, d.logs.grep(/\[warn\]: ignored unknown fields or enum names, .* error="No such field: unknown_field"/).size)
     end
 
     def test_send_compressed_message
