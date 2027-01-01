@@ -1,5 +1,24 @@
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-01
+
+Breaking Changes:
+
+- out_opentelemetry: stop retrying gRPC errors that can never succeed, and add retryable_status_codes parameter in grpc (PR #60)
+  - Fluentd moves the chunk to `<secondary>` or to the backup directory instead. If the receiver is in_opentelemetry of v0.5.4 or earlier, add `UNKNOWN` to `retryable_status_codes`.
+- in_opentelemetry: use 100 threads instead of 30 in grpc, and add thread_pool_size parameter (PR #63)
+  - If the number of threads or the memory is limited, set `thread_pool_size 30` to use the same number of threads as before.
+
+Improvements:
+
+- in_opentelemetry: accept gRPC messages up to 32MB instead of 4MB, and add message_size_limit parameter in grpc (PR #62)
+
+Fixes:
+
+- in_opentelemetry: return UNAVAILABLE to gRPC clients when the buffer is full, so that they can retry (PR #61)
+- in_opentelemetry: write gRPC errors to the Fluentd log instead of stdout (PR #61)
+- in_opentelemetry: stop emitting a `null` record when a gRPC message is rejected (PR #62)
+
 ## [0.5.4] - 2026-09-04
 
 Fixes:
