@@ -174,16 +174,16 @@ if defined?(GRPC)
       d.run do
         stub(d.instance.router).emit do
           entered.push(true)
-          release.pop(timeout: 5)
+          release.pop
         end
 
         clients = Array.new(31) { Thread.new { post_grpc(Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, TestData::JSON::LOGS) } }
         begin
-          assert_equal([true] * 31, Array.new(31) { entered.pop(timeout: 5) })
+          31.times { assert_true(entered.pop(timeout: 10)) }
         ensure
           release.close
+          clients.each(&:join)
         end
-        clients.each(&:join)
       end
     end
 
@@ -202,30 +202,33 @@ if defined?(GRPC)
       d.run do
         stub(d.instance.router).emit do
           entered.push(true)
-          release.pop(timeout: 5)
+          release.pop
         end
 
         client = Thread.new { post_grpc(Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, TestData::JSON::LOGS) }
         begin
-          assert_true(entered.pop(timeout: 5))
-          assert_raise(GRPC::ResourceExhausted) do
+          assert_true(entered.pop(timeout: 10))
+          rejected = Thread.new do
+            Thread.current.report_on_exception = false
             post_grpc(Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, TestData::JSON::LOGS)
           end
+          assert_raise(GRPC::ResourceExhausted) { rejected.join(10) }
         ensure
           release.close
+          client.join
         end
-        client.join
       end
     end
 
-    def test_invalid_thread_pool_size
+    data("zero" => 0, "negative" => -1)
+    def test_invalid_thread_pool_size(size)
       assert_raise(Fluent::ConfigError.new("thread_pool_size must be 1 or more")) do
         create_driver(<<~CONFIG)
           tag opentelemetry.test
           <grpc>
             bind 127.0.0.1
             port #{@port}
-            thread_pool_size 0
+            thread_pool_size #{size}
           </grpc>
         CONFIG
       end

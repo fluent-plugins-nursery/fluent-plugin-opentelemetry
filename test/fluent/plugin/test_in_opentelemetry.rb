@@ -52,6 +52,7 @@ class Fluent::Plugin::OpentelemetryInputTest < Test::Unit::TestCase
       ])
       assert_equal "127.0.0.1", d.instance.grpc_config.bind
       assert_equal @port, d.instance.grpc_config.port
+      assert_equal 100, d.instance.grpc_config.thread_pool_size
 
       d = create_driver(%[
         tag opentelemetry.test

@@ -67,15 +67,17 @@ module Fluent::Plugin
         raise Fluent::ConfigError, "Please configure either <http> or <grpc> section, or both."
       end
 
-      if @grpc_config && !GRPC_MESSAGE_SIZE_LIMIT_RANGE.cover?(@grpc_config.message_size_limit)
-        raise Fluent::ConfigError, "message_size_limit must be between 0 and #{GRPC_MESSAGE_SIZE_LIMIT_RANGE.max} bytes"
-      end
+      if @grpc_config
+        unless GRPC_MESSAGE_SIZE_LIMIT_RANGE.cover?(@grpc_config.message_size_limit)
+          raise Fluent::ConfigError, "message_size_limit must be between 0 and #{GRPC_MESSAGE_SIZE_LIMIT_RANGE.max} bytes"
+        end
 
-      if @grpc_config && !@grpc_config.thread_pool_size.positive?
-        raise Fluent::ConfigError, "thread_pool_size must be 1 or more"
-      end
+        unless @grpc_config.thread_pool_size.positive?
+          raise Fluent::ConfigError, "thread_pool_size must be 1 or more"
+        end
 
-      Opentelemetry::GrpcTLS.validate_server!(@transport_config) if @grpc_config
+        Opentelemetry::GrpcTLS.validate_server!(@transport_config)
+      end
     end
 
     def start
