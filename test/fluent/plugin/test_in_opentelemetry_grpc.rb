@@ -234,6 +234,22 @@ if defined?(GRPC)
       end
     end
 
+    def test_keepalive_setting
+      server_args = nil
+      original_new = GRPC::RpcServer.method(:new)
+      stub(GRPC::RpcServer).new.with_any_args do |**options|
+        server_args = options[:server_args]
+        original_new.call(**options)
+      end
+
+      d = create_driver
+      d.run(expect_records: 1) do
+        post_grpc(Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, TestData::JSON::LOGS)
+      end
+
+      assert_equal(60_000, server_args["grpc.keepalive_time_ms"])
+    end
+
     def test_receive_compressed_data
       d = create_driver
       d.run(expect_records: 1) do
