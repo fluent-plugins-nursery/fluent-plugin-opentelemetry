@@ -79,6 +79,7 @@ This requires to receive data via HTTP/HTTPS.
 
 This requires to receive data via gRPC.
 It needs to install `grpc` gem manually to use this feature.
+Use `grpc` 1.84.1 or later. In some older versions, a small compressed message can use a large amount of memory regardless of `message_size_limit` ([GHSA-hf3w-6hpw-qp67](https://github.com/grpc/grpc/security/advisories/GHSA-hf3w-6hpw-qp67)).
 
 > [!WARNING]
 > Now, gRPC feature status is experimental.
@@ -200,6 +201,7 @@ This requires to send data via HTTP/HTTPS.
 
 This requires to send data via gRPC.
 It needs to install `grpc` gem manually to use this feature.
+Use `grpc` 1.84.1 or later. Some older versions trust compromised CA certificates when `ca_path` is not set ([GHSA-p3vr-xp4c-r8fh](https://github.com/grpc/grpc/security/advisories/GHSA-p3vr-xp4c-r8fh)).
 
 > [!WARNING]
 > Now, gRPC feature status is experimental.

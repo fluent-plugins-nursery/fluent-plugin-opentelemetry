@@ -6,7 +6,7 @@ source "https://rubygems.org"
 gemspec
 
 unless ENV["CI"]
-  gem "grpc"
+  gem "grpc", ">= 1.84.1"
   gem "grpc-tools"
 end
 gem "irb"
