@@ -83,11 +83,12 @@ It needs to install `grpc` gem manually to use this feature.
 > [!WARNING]
 > Now, gRPC feature status is experimental.
 
-| parameter          | type    | description                                                                             | default       |
-|--------------------|---------|-----------------------------------------------------------------------------------------|---------------|
-| bind               | string  | The address to bind to                                                                  | `0.0.0.0`     |
-| port               | integer | The port to listen to                                                                   | `4317`        |
-| message_size_limit | size    | The size limit of the received message. It is also applied to the decompressed message. | `32M` (32MiB) |
+| parameter          | type    | description                                                                                                           | default       |
+|--------------------|---------|-----------------------------------------------------------------------------------------------------------------------|---------------|
+| bind               | string  | The address to bind to                                                                                                | `0.0.0.0`     |
+| port               | integer | The port to listen to                                                                                                 | `4317`        |
+| message_size_limit | size    | The size limit of the received message. It is also applied to the decompressed message.                               | `32M` (32MiB) |
+| thread_pool_size   | integer | The number of threads to process requests. A request is rejected with `RESOURCE_EXHAUSTED` when all threads are busy. | `100`         |
 
 * `<transport>` section
 

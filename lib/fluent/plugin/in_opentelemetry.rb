@@ -46,6 +46,8 @@ module Fluent::Plugin
       config_param :port, :integer, default: 4317
       desc "The size limit of the received message. It is also applied to the decompressed message."
       config_param :message_size_limit, :size, default: 32 * 1024 * 1024
+      desc "The number of threads to process requests. A request is rejected with RESOURCE_EXHAUSTED when all threads are busy."
+      config_param :thread_pool_size, :integer, default: 100
     end
 
     config_section :transport, required: false, multi: false, init: false, param_name: :transport_config do
@@ -67,6 +69,10 @@ module Fluent::Plugin
 
       if @grpc_config && !GRPC_MESSAGE_SIZE_LIMIT_RANGE.cover?(@grpc_config.message_size_limit)
         raise Fluent::ConfigError, "message_size_limit must be between 0 and #{GRPC_MESSAGE_SIZE_LIMIT_RANGE.max} bytes"
+      end
+
+      if @grpc_config && !@grpc_config.thread_pool_size.positive?
+        raise Fluent::ConfigError, "thread_pool_size must be 1 or more"
       end
 
       Opentelemetry::GrpcTLS.validate_server!(@transport_config) if @grpc_config

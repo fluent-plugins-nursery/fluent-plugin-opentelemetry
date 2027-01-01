@@ -166,6 +166,71 @@ if defined?(GRPC)
       assert_match(/\[error\]: failed to process gRPC request .*larger than message_size_limit/, d.logs.join)
     end
 
+    def test_process_more_requests_than_grpc_default_at_the_same_time
+      entered = Queue.new
+      release = Queue.new
+
+      d = create_driver
+      d.run do
+        stub(d.instance.router).emit do
+          entered.push(true)
+          release.pop(timeout: 5)
+        end
+
+        clients = Array.new(31) { Thread.new { post_grpc(Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, TestData::JSON::LOGS) } }
+        begin
+          assert_equal([true] * 31, Array.new(31) { entered.pop(timeout: 5) })
+        ensure
+          release.close
+        end
+        clients.each(&:join)
+      end
+    end
+
+    def test_reject_request_when_all_threads_are_busy
+      entered = Queue.new
+      release = Queue.new
+
+      d = create_driver(<<~CONFIG)
+        tag opentelemetry.test
+        <grpc>
+          bind 127.0.0.1
+          port #{@port}
+          thread_pool_size 1
+        </grpc>
+      CONFIG
+      d.run do
+        stub(d.instance.router).emit do
+          entered.push(true)
+          release.pop(timeout: 5)
+        end
+
+        client = Thread.new { post_grpc(Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, TestData::JSON::LOGS) }
+        begin
+          assert_true(entered.pop(timeout: 5))
+          assert_raise(GRPC::ResourceExhausted) do
+            post_grpc(Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, TestData::JSON::LOGS)
+          end
+        ensure
+          release.close
+        end
+        client.join
+      end
+    end
+
+    def test_invalid_thread_pool_size
+      assert_raise(Fluent::ConfigError.new("thread_pool_size must be 1 or more")) do
+        create_driver(<<~CONFIG)
+          tag opentelemetry.test
+          <grpc>
+            bind 127.0.0.1
+            port #{@port}
+            thread_pool_size 0
+          </grpc>
+        CONFIG
+      end
+    end
+
     def test_receive_compressed_data
       d = create_driver
       d.run(expect_records: 1) do
