@@ -9,7 +9,7 @@ if Gem.win_platform?
   # Bundler then picks the source gem, and it fails to build on Windows.
   # Remove this pin once a grpc release after 1.84 ships an x64-mingw-ucrt gem again.
   # See https://github.com/grpc/grpc/issues/43374
-  gem "grpc", "< 1.85"
+  gem "grpc", ">= 1.84.1", "< 1.85"
 else
-  gem "grpc"
+  gem "grpc", ">= 1.84.1"
 end
