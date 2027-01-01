@@ -200,7 +200,8 @@ class Fluent::Plugin::OpentelemetryOutputHttpTest < Test::Unit::TestCase
       end
 
       assert_equal(TestData::ProtocolBuffers::LOGS, server_request.body)
-      assert_equal(1, d.logs.grep(/\[warn\]: ignored unknown fields or enum names, .* error="No such field: 未知@1:2: フィールド"/).size)
+      # The logger uses inspect, and its result depends on the locale.
+      assert_include(d.logs.join, "error=#{'No such field: 未知@1:2: フィールド'.inspect}")
     end
 
     def test_message_contained_value_of_wrong_type
@@ -208,10 +209,12 @@ class Fluent::Plugin::OpentelemetryOutputHttpTest < Test::Unit::TestCase
       message["resourceLogs"][0]["scopeLogs"][0]["logRecords"][0]["severityNumber"] = {}
       event = { "type" => Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, "message" => JSON.generate(message) }
 
+      d = create_driver
       assert_raise(Fluent::UnrecoverableError) do
-        create_driver.instance.write([[Fluent::EventTime.now, event]])
+        d.instance.write([[Fluent::EventTime.now, event]])
       end
       assert_nil(server_request)
+      assert_equal([], d.logs.grep(/\[warn\]/))
     end
 
     def test_send_compressed_message
