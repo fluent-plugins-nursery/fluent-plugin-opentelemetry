@@ -20,8 +20,9 @@ class Fluent::Plugin::Opentelemetry::Request
     message_class.decode_json(record["message"])
   rescue Google::Protobuf::ParseError => e
     message = message_class.decode_json(record["message"], ignore_unknown_fields: true)
+    # The message is ASCII-8BIT, and the JSON formatter of Fluentd fails when it contains a non-ASCII field name.
     # Remove the position, because it differs for each request and ignore_same_log_interval does not work with it.
-    reason = e.message.sub(/\A.*@\d+:\d+: /, "")
+    reason = e.message.dup.force_encoding(Encoding::UTF_8).scrub.sub(/\A.*?@\d+:\d+: /, "")
     logger.warn("ignored unknown fields or enum names, and the receiver does not get them", type: record["type"], error: reason)
     message
   end
