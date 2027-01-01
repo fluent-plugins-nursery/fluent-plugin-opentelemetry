@@ -163,6 +163,7 @@ if defined?(GRPC)
       end
 
       assert_equal([], d.events)
+      assert_match(/\[error\]: failed to process gRPC request .*larger than message_size_limit/, d.logs.join)
     end
 
     def test_receive_compressed_data
