@@ -29,7 +29,8 @@ Ref. https://github.com/open-telemetry/opentelemetry-proto/blob/main/docs/specif
   - [ ] [SHOULD] The server SHOULD populate the error_message field with a human-readable error message in English.
 - Failures
   - [x] [MUST] Not-retryable errors indicate that telemetry data processing failed, and the client MUST NOT retry sending the same telemetry data. The client MUST drop the telemetry data.
-  - [ ] [MUST] The server MUST indicate retryable errors using code Unavailable.
+  - [x] [MUST] The server MUST indicate retryable errors using code Unavailable.
+     * NOTE: gRPC itself returns `RESOURCE_EXHAUSTED` when all threads are busy.
   - [ ] [SHOULD] Retryable errors indicate that telemetry data processing failed, and the client SHOULD record the error and may retry exporting the same data.
   - [ ] [SHOULD] The client SHOULD maintain a counter of such dropped data.
   - [x] [SHOULD] The client SHOULD interpret gRPC status codes as retryable or not-retryable according to the following table.
@@ -40,7 +41,8 @@ Ref. https://github.com/open-telemetry/opentelemetry-proto/blob/main/docs/specif
 
 ### OTLP/gRPC Throttling
 - [ ] [MUST] The client MUST then throttle itself to avoid overwhelming the server.
-- [ ] [MUST] To signal backpressure when using gRPC transport, the server MUST return an error with code Unavailable.
+- [x] [MUST] To signal backpressure when using gRPC transport, the server MUST return an error with code Unavailable.
+  * NOTE: gRPC itself returns `RESOURCE_EXHAUSTED` when all threads are busy.
 - [ ] [SHOULD] If the server is unable to keep up with the pace of data it receives from the client then it SHOULD signal that fact to the client.
 - [ ] [SHOULD] When the client receives this signal, it SHOULD follow the recommendations outlined in documentation for RetryInfo.
 - [ ] [SHOULD] The server SHOULD choose a retry_delay value that is big enough to give the server time to recover yet is not too big to cause the client to drop data while being throttled.

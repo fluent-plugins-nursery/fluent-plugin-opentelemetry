@@ -163,6 +163,7 @@ if defined?(GRPC)
       end
 
       assert_equal([], d.events)
+      assert_match(/\[error\]: failed to process gRPC request .*larger than message_size_limit/, d.logs.join)
     end
 
     def test_receive_compressed_data
@@ -173,6 +174,22 @@ if defined?(GRPC)
 
       expected_events = [["opentelemetry.test", @event_time, { "type" => Fluent::Plugin::Opentelemetry::RECORD_TYPE_METRICS, "message" => TestData::JSON::METRICS }]]
       assert_equal(expected_events, d.events)
+    end
+
+    data("buffer overflow" => [Fluent::Plugin::Buffer::BufferOverflowError, GRPC::Unavailable, "emit failed"],
+         "other error" => [RuntimeError, GRPC::Unknown, "RuntimeError: emit failed"])
+    def test_error_while_emitting((raised, returned, details))
+      d = create_driver
+      d.run do
+        stub(d.instance.router).emit { raise raised, "emit failed" }
+
+        error = assert_raise(returned) do
+          post_grpc(Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, TestData::JSON::LOGS)
+        end
+        assert_equal(details, error.details)
+      end
+
+      assert_match(/\[error\]: failed to process gRPC request method="\S+::Logs#export" error_class=#{raised} error="emit failed"/, d.logs.join)
     end
 
     sub_test_case "TLS" do

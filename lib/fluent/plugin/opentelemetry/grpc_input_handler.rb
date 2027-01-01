@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "fluent/plugin/buffer"
 require "fluent/plugin/opentelemetry/grpc_tls"
 require "fluent/plugin/opentelemetry/response"
 require "opentelemetry/proto/collector/logs/v1/logs_service_services_pb"
@@ -41,15 +42,30 @@ module Fluent::Plugin::Opentelemetry
     end
 
     class ExceptionInterceptor < GRPC::ServerInterceptor
+      def initialize(logger)
+        super()
+        @logger = logger
+      end
+
       def request_response(request:, call:, method:)
         # gRPC passes nil when it could not receive a message, such as one larger than message_size_limit.
         raise GRPC::InvalidArgument, "no message, or larger than message_size_limit" unless request
 
         # call actual service
         yield
+      rescue Fluent::Plugin::Buffer::BufferOverflowError => e
+        log_error(method, e)
+        # The client retries UNAVAILABLE, but it drops the data with UNKNOWN that gRPC returns by default.
+        raise GRPC::Unavailable, e.message
       rescue StandardError => e
-        puts "[#{method}] Error: #{e.message}"
+        log_error(method, e)
         raise
+      end
+
+      private
+
+      def log_error(method, error)
+        @logger.error("failed to process gRPC request", method: "#{method.owner}##{method.name}", error: error)
       end
     end
 
@@ -61,7 +77,7 @@ module Fluent::Plugin::Opentelemetry
 
     def run(logs:, metrics:, traces:)
       server_args = { "grpc.max_receive_message_length" => @grpc_config.message_size_limit }
-      @server = GRPC::RpcServer.new(server_args: server_args, interceptors: [ExceptionInterceptor.new])
+      @server = GRPC::RpcServer.new(server_args: server_args, interceptors: [ExceptionInterceptor.new(@logger)])
       @server.add_http2_port("#{@grpc_config.bind}:#{@grpc_config.port}", @credentials)
 
       logs_handler = ServiceHandler::Logs.new
