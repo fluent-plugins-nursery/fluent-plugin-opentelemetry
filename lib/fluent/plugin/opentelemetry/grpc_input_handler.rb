@@ -76,7 +76,11 @@ module Fluent::Plugin::Opentelemetry
     end
 
     def run(logs:, metrics:, traces:)
-      server_args = { "grpc.max_receive_message_length" => @grpc_config.message_size_limit }
+      server_args = {
+        "grpc.max_receive_message_length" => @grpc_config.message_size_limit,
+        # Release the threads of clients that went down. gRPC checks it only every 2 hours by default.
+        "grpc.keepalive_time_ms" => 60_000
+      }
       @server = GRPC::RpcServer.new(pool_size: @grpc_config.thread_pool_size, server_args: server_args, interceptors: [ExceptionInterceptor.new(@logger)])
       @server.add_http2_port("#{@grpc_config.bind}:#{@grpc_config.port}", @credentials)
 
