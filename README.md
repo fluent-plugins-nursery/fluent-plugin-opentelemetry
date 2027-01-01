@@ -90,7 +90,10 @@ It needs to install `grpc` gem manually to use this feature.
 | message_size_limit | size    | The size limit of the received message. It is also applied to the decompressed message.                               | `32M` (32MiB) |
 | thread_pool_size   | integer | The number of threads to process requests. A request is rejected with `RESOURCE_EXHAUSTED` when all threads are busy. | `100`         |
 
-The input creates all threads of `thread_pool_size` at startup, and each thread can hold one message in memory. Use a smaller value when the number of threads or the memory is limited, for example in a container. The number of threads was fixed to 30 in v0.5.4 or earlier.
+The input creates all threads of `thread_pool_size` at startup, and each thread can hold one message in memory. More threads can use more memory even when requests arrive one by one.
+
+> [!WARNING]
+> This changes the behavior of an existing configuration that has `<grpc>`. The input used 30 threads in v0.5.4 or earlier, and it now uses 100 by default. When the number of threads or the memory is limited, for example in a container, Fluentd can stop and restart repeatedly. Set `thread_pool_size 30` to use the same number of threads as before.
 
 * `<transport>` section
 
