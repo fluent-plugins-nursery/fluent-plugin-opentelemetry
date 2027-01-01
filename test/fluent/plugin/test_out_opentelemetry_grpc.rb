@@ -141,6 +141,23 @@ if defined?(GRPC)
       assert_equal(TestData::JSON::TRACES, @trace_service.received.to_json)
     end
 
+    data("logs" => [Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, TestData::JSON::LOGS_CONTAINED_UNKNOWN_FIELD, TestData::JSON::LOGS],
+         "metrics" => [Fluent::Plugin::Opentelemetry::RECORD_TYPE_METRICS, TestData::JSON::METRICS_CONTAINED_UNKNOWN_FIELD, TestData::JSON::METRICS],
+         "traces" => [Fluent::Plugin::Opentelemetry::RECORD_TYPE_TRACES, TestData::JSON::TRACES_CONTAINED_UNKNOWN_FIELD, TestData::JSON::TRACES])
+    def test_send_message_contained_unknown_field((type, message, expected))
+      d = create_driver
+      d.run(default_tag: "opentelemetry.test") do
+        d.feed({ "type" => type, "message" => message })
+      end
+
+      services = {
+        Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS => @log_service,
+        Fluent::Plugin::Opentelemetry::RECORD_TYPE_METRICS => @metrics_service,
+        Fluent::Plugin::Opentelemetry::RECORD_TYPE_TRACES => @trace_service
+      }
+      assert_equal(expected, services[type].received.to_json)
+    end
+
     def test_send_compressed_message
       event = { "type" => Fluent::Plugin::Opentelemetry::RECORD_TYPE_METRICS, "message" => TestData::JSON::METRICS }
 
