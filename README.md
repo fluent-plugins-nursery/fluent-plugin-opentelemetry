@@ -208,6 +208,8 @@ It needs to install `grpc` gem manually to use this feature.
 |-----------|--------|-------------------------------------------|------------------|---------|
 | compress  | enum   | The option to compress gRPC request body  | `text` / `gzip`  | `text`  |
 
+The plugin retries only the gRPC status codes that [the OTLP specification](https://opentelemetry.io/docs/specs/otlp/#failures) defines as retryable. `RESOURCE_EXHAUSTED` is retried only when the server returns `RetryInfo`. Other errors raise UnrecoverableError.
+
 #### `<transport>` section
 
 | parameter              | type    | description                                    | default |

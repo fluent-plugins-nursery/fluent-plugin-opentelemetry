@@ -10,8 +10,21 @@ require "opentelemetry/proto/collector/trace/v1/trace_service_services_pb"
 require "fluent/plugin/opentelemetry/constant"
 require "fluent/plugin/opentelemetry/grpc_tls"
 require "google/protobuf"
+require "google/protobuf/well_known_types"
+require "google/rpc/error_details_pb"
 
 class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
+  # Ref. https://opentelemetry.io/docs/specs/otlp/#failures
+  RETRYABLE_ERRORS = [
+    GRPC::Cancelled,
+    GRPC::DeadlineExceeded,
+    GRPC::Aborted,
+    GRPC::OutOfRange,
+    GRPC::Unavailable,
+    GRPC::DataLoss
+  ].freeze
+  private_constant :RETRYABLE_ERRORS
+
   class ServiceStub
     class Logs
       def initialize(host, creds, **kw)
@@ -76,6 +89,30 @@ class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
     rescue Google::Protobuf::ParseError => e
       # The message format does not comply with the OpenTelemetry protocol.
       raise ::Fluent::UnrecoverableError, e.message
+    rescue GRPC::BadStatus => e
+      raise if retryable?(e)
+
+      raise ::Fluent::UnrecoverableError, "got unrecoverable error response from '#{@grpc_config.endpoint}', #{e.class}: #{e.details}"
     end
+  end
+
+  private
+
+  def retryable?(error)
+    case error
+    when *RETRYABLE_ERRORS
+      true
+    when GRPC::ResourceExhausted
+      retry_info?(error)
+    else
+      false
+    end
+  end
+
+  def retry_info?(error)
+    status = error.to_rpc_status
+    return false unless status
+
+    status.details.any? { |detail| detail.is(Google::Rpc::RetryInfo) }
   end
 end

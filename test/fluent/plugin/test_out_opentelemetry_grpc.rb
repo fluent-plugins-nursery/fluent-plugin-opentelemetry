@@ -7,6 +7,9 @@ require "fluent/plugin/out_opentelemetry"
 require "fluent/test/driver/output"
 
 if defined?(GRPC)
+  require "google/protobuf/well_known_types"
+  require "google/rpc/error_details_pb"
+  require "google/rpc/status_pb"
   require "opentelemetry/proto/collector/logs/v1/logs_service_services_pb"
   require "opentelemetry/proto/collector/metrics/v1/metrics_service_services_pb"
   require "opentelemetry/proto/collector/trace/v1/trace_service_services_pb"
@@ -14,10 +17,12 @@ if defined?(GRPC)
   class Fluent::Plugin::OpentelemetryOutputGrpcTest < Test::Unit::TestCase
     class LogService < Opentelemetry::Proto::Collector::Logs::V1::LogsService::Service
       attr_reader :received
-      attr_accessor :sleep_to_response
+      attr_accessor :sleep_to_response, :error
 
       def export(req, _call)
         @received = req
+        raise @error if @error
+
         sleep(@sleep_to_response) if @sleep_to_response
         Fluent::Plugin::Opentelemetry::Response::Logs.build
       end
@@ -174,6 +179,65 @@ if defined?(GRPC)
       end
     ensure
       d.instance_shutdown
+    end
+
+    sub_test_case "error response" do
+      def retry_info_metadata
+        retry_info = Google::Rpc::RetryInfo.new(retry_delay: Google::Protobuf::Duration.new(seconds: 1))
+        status = Google::Rpc::Status.new(
+          code: GRPC::Core::StatusCodes::RESOURCE_EXHAUSTED,
+          message: "error",
+          details: [Google::Protobuf::Any.pack(retry_info)]
+        )
+        { "grpc-status-details-bin" => Google::Rpc::Status.encode(status) }
+      end
+
+      def write_logs_with_error(error)
+        @log_service.error = error
+        event = { "type" => Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, "message" => TestData::JSON::LOGS }
+
+        create_driver.instance.write([[Fluent::EventTime.now, event]])
+      end
+
+      data(
+        "CANCELLED" => GRPC::Cancelled,
+        "DEADLINE_EXCEEDED" => GRPC::DeadlineExceeded,
+        "ABORTED" => GRPC::Aborted,
+        "OUT_OF_RANGE" => GRPC::OutOfRange,
+        "UNAVAILABLE" => GRPC::Unavailable,
+        "DATA_LOSS" => GRPC::DataLoss
+      )
+      def test_retryable_error(error_class)
+        assert_raise(error_class) do
+          write_logs_with_error(error_class.new("error"))
+        end
+      end
+
+      data(
+        "UNKNOWN" => GRPC::Unknown,
+        "INVALID_ARGUMENT" => GRPC::InvalidArgument,
+        "NOT_FOUND" => GRPC::NotFound,
+        "ALREADY_EXISTS" => GRPC::AlreadyExists,
+        "PERMISSION_DENIED" => GRPC::PermissionDenied,
+        "UNAUTHENTICATED" => GRPC::Unauthenticated,
+        "RESOURCE_EXHAUSTED" => GRPC::ResourceExhausted,
+        "FAILED_PRECONDITION" => GRPC::FailedPrecondition,
+        "UNIMPLEMENTED" => GRPC::Unimplemented,
+        "INTERNAL" => GRPC::Internal
+      )
+      def test_unrecoverable_error(error_class)
+        message = "got unrecoverable error response from '127.0.0.1:#{@port}', #{error_class}: error"
+
+        assert_raise(Fluent::UnrecoverableError.new(message)) do
+          write_logs_with_error(error_class.new("error"))
+        end
+      end
+
+      def test_resource_exhausted_with_retry_info_is_retryable
+        assert_raise(GRPC::ResourceExhausted) do
+          write_logs_with_error(GRPC::ResourceExhausted.new("error", retry_info_metadata))
+        end
+      end
     end
 
     sub_test_case "TLS" do
