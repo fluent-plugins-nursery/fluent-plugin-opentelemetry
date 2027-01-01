@@ -212,7 +212,7 @@ It needs to install `grpc` gem manually to use this feature.
 The default of `retryable_status_codes` follows [the OTLP specification](https://opentelemetry.io/docs/specs/otlp/#failures). `RESOURCE_EXHAUSTED` is also retried when the server returns `RetryInfo`. Other gRPC status codes raise UnrecoverableError. A value you set replaces the default list, so keep the default codes when you add another one.
 
 > [!WARNING]
-> Previous versions retried every gRPC status code. Fluentd does not retry a chunk that got UnrecoverableError. It moves the chunk to `<secondary>` or to the backup directory, even with `retry_forever true`. With `disable_chunk_backup true`, it discards the chunk instead of backing it up. It also skips `<secondary>` when that uses `@type opentelemetry`.
+> Previous versions retried every gRPC status code. Fluentd does not retry a chunk that got UnrecoverableError. It moves the chunk to `<secondary>` or to the backup directory, even with `retry_forever true`. With `disable_chunk_backup true`, it discards the chunk instead of backing it up. It also skips `<secondary>` when that uses `@type opentelemetry`, or an asynchronous output such as `@type forward` with `require_ack_response true`.
 >
 > If the receiver is `in_opentelemetry` of v0.5.4 or earlier, add `UNKNOWN` to `retryable_status_codes`, because it returns `UNKNOWN` when its buffer is full. Add `RESOURCE_EXHAUSTED` to retry when all threads of the receiver are busy.
 
