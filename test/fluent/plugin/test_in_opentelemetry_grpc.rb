@@ -117,6 +117,40 @@ if defined?(GRPC)
       assert_equal(expected_events, d.events)
     end
 
+    def logs_with_body(size)
+      JSON.generate({ resourceLogs: [{ scopeLogs: [{ logRecords: [{ body: { stringValue: "a" * size } }] }] }] })
+    end
+
+    def test_receive_message_larger_than_grpc_default_limit
+      message = logs_with_body(5 * 1024 * 1024)
+
+      d = create_driver
+      d.run(expect_records: 1) do
+        post_grpc(Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, message)
+      end
+
+      assert_equal([message], d.events.map { |_tag, _time, record| record["message"] })
+    end
+
+    data("not compressed" => false, "compressed" => true)
+    def test_reject_message_larger_than_message_size_limit(compress)
+      d = create_driver(<<~CONFIG)
+        tag opentelemetry.test
+        <grpc>
+          bind 127.0.0.1
+          port #{@port}
+          message_size_limit 1k
+        </grpc>
+      CONFIG
+      d.run do
+        assert_raise(GRPC::ResourceExhausted) do
+          post_grpc(Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, logs_with_body(2000), compress: compress)
+        end
+      end
+
+      assert_equal([], d.events)
+    end
+
     def test_receive_compressed_data
       d = create_driver
       d.run(expect_records: 1) do

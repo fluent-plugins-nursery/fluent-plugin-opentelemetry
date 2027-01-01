@@ -42,6 +42,9 @@ module Fluent::Plugin::Opentelemetry
 
     class ExceptionInterceptor < GRPC::ServerInterceptor
       def request_response(request:, call:, method:)
+        # gRPC passes nil when it could not receive a message, such as one larger than message_size_limit.
+        raise GRPC::InvalidArgument, "no message, or larger than message_size_limit" unless request
+
         # call actual service
         yield
       rescue StandardError => e
@@ -57,7 +60,8 @@ module Fluent::Plugin::Opentelemetry
     end
 
     def run(logs:, metrics:, traces:)
-      @server = GRPC::RpcServer.new(interceptors: [ExceptionInterceptor.new])
+      server_args = { "grpc.max_receive_message_length" => @grpc_config.message_size_limit }
+      @server = GRPC::RpcServer.new(server_args: server_args, interceptors: [ExceptionInterceptor.new])
       @server.add_http2_port("#{@grpc_config.bind}:#{@grpc_config.port}", @credentials)
 
       logs_handler = ServiceHandler::Logs.new

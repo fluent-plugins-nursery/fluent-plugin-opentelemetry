@@ -40,6 +40,8 @@ module Fluent::Plugin
       config_param :bind, :string, default: "0.0.0.0"
       desc "The port to listen to."
       config_param :port, :integer, default: 4317
+      desc "The size limit of the received message. It is also applied to the decompressed message."
+      config_param :message_size_limit, :size, default: 32 * 1024 * 1024
     end
 
     config_section :transport, required: false, multi: false, init: false, param_name: :transport_config do
