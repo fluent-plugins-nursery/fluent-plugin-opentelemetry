@@ -175,6 +175,21 @@ if defined?(GRPC)
       assert_equal(expected_events, d.events)
     end
 
+    data("buffer overflow" => [Fluent::Plugin::Buffer::BufferOverflowError, GRPC::Unavailable],
+         "other error" => [RuntimeError, GRPC::Unknown])
+    def test_error_while_emitting((raised, returned))
+      d = create_driver
+      d.run do
+        stub(d.instance.router).emit { raise raised, "emit failed" }
+
+        assert_raise(returned) do
+          post_grpc(Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, TestData::JSON::LOGS)
+        end
+      end
+
+      assert_match(/\[error\]: failed to process gRPC request method="\S+::Logs#export" error_class=#{raised} error="emit failed"/, d.logs.join)
+    end
+
     sub_test_case "TLS" do
       def tls_config(client_cert_auth: false)
         <<~CONFIG
