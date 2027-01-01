@@ -132,6 +132,20 @@ if defined?(GRPC)
       assert_equal([message], d.events.map { |_tag, _time, record| record["message"] })
     end
 
+    data("negative" => "-1", "larger than int32" => "2g")
+    def test_invalid_message_size_limit(limit)
+      assert_raise(Fluent::ConfigError.new("message_size_limit must be between 0 and 2147483647 bytes")) do
+        create_driver(<<~CONFIG)
+          tag opentelemetry.test
+          <grpc>
+            bind 127.0.0.1
+            port #{@port}
+            message_size_limit #{limit}
+          </grpc>
+        CONFIG
+      end
+    end
+
     data("not compressed" => false, "compressed" => true)
     def test_reject_message_larger_than_message_size_limit(compress)
       d = create_driver(<<~CONFIG)
