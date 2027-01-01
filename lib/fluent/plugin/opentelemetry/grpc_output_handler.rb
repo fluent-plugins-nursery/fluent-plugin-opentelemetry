@@ -9,6 +9,7 @@ require "opentelemetry/proto/collector/trace/v1/trace_service_services_pb"
 
 require "fluent/plugin/opentelemetry/constant"
 require "fluent/plugin/opentelemetry/grpc_tls"
+require "fluent/plugin/opentelemetry/request"
 require "google/protobuf"
 require "google/protobuf/well_known_types"
 require "google/rpc/error_details_pb"
@@ -17,41 +18,6 @@ require "google/rpc/status_pb"
 class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
   STATUS_CODES = GRPC::Core::StatusCodes.constants.to_h { |name| [name.to_s, GRPC::Core::StatusCodes.const_get(name)] }.freeze
   private_constant :STATUS_CODES
-
-  class ServiceStub
-    class Logs
-      def initialize(host, creds, **kw)
-        @stub = Opentelemetry::Proto::Collector::Logs::V1::LogsService::Stub.new(host, creds, **kw)
-      end
-
-      def export(json, **kw)
-        message = Opentelemetry::Proto::Collector::Logs::V1::ExportLogsServiceRequest.decode_json(json, ignore_unknown_fields: true)
-        @stub.export(message, **kw)
-      end
-    end
-
-    class Metrics
-      def initialize(host, creds, **kw)
-        @stub = Opentelemetry::Proto::Collector::Metrics::V1::MetricsService::Stub.new(host, creds, **kw)
-      end
-
-      def export(json, **kw)
-        message = Opentelemetry::Proto::Collector::Metrics::V1::ExportMetricsServiceRequest.decode_json(json, ignore_unknown_fields: true)
-        @stub.export(message, **kw)
-      end
-    end
-
-    class Traces
-      def initialize(host, creds, **kw)
-        @stub = Opentelemetry::Proto::Collector::Trace::V1::TraceService::Stub.new(host, creds, **kw)
-      end
-
-      def export(json, **kw)
-        message = Opentelemetry::Proto::Collector::Trace::V1::ExportTraceServiceRequest.decode_json(json, ignore_unknown_fields: true)
-        @stub.export(message, **kw)
-      end
-    end
-  end
 
   def initialize(grpc_config, transport_config, logger)
     @grpc_config = grpc_config
@@ -70,20 +36,19 @@ class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
     channel_args["grpc.max_metadata_size"] = 64 * 1024
     credentials = Fluent::Plugin::Opentelemetry::GrpcTLS.channel_credentials(@transport_config)
     @services = {
-      Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS => ServiceStub::Logs.new(@grpc_config.endpoint, credentials, channel_args: channel_args),
-      Fluent::Plugin::Opentelemetry::RECORD_TYPE_METRICS => ServiceStub::Metrics.new(@grpc_config.endpoint, credentials, channel_args: channel_args),
-      Fluent::Plugin::Opentelemetry::RECORD_TYPE_TRACES => ServiceStub::Traces.new(@grpc_config.endpoint, credentials, channel_args: channel_args)
+      Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS => Opentelemetry::Proto::Collector::Logs::V1::LogsService::Stub.new(@grpc_config.endpoint, credentials, channel_args: channel_args),
+      Fluent::Plugin::Opentelemetry::RECORD_TYPE_METRICS => Opentelemetry::Proto::Collector::Metrics::V1::MetricsService::Stub.new(@grpc_config.endpoint, credentials, channel_args: channel_args),
+      Fluent::Plugin::Opentelemetry::RECORD_TYPE_TRACES => Opentelemetry::Proto::Collector::Trace::V1::TraceService::Stub.new(@grpc_config.endpoint, credentials, channel_args: channel_args)
     }
   end
 
   def export(record)
-    msg = record["message"]
-
     service = @services[record["type"]]
     raise ::Fluent::UnrecoverableError, "got unknown record type '#{record['type']}'" unless service
 
     begin
-      service.export(msg, deadline: Time.now + @grpc_config.timeout)
+      message = Fluent::Plugin::Opentelemetry::Request.decode_record(record, @logger)
+      service.export(message, deadline: Time.now + @grpc_config.timeout)
     rescue Google::Protobuf::ParseError => e
       # The message format does not comply with the OpenTelemetry protocol.
       raise ::Fluent::UnrecoverableError, e.message

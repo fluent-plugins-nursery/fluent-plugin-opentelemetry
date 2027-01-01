@@ -78,20 +78,16 @@ class Fluent::Plugin::Opentelemetry::HttpOutputHandler
   end
 
   def get_post_data(record)
-    msg = record["message"]
-
     begin
       case record["type"]
       when Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS
         uri = http_logs_endpoint
-        body = Fluent::Plugin::Opentelemetry::Request::Logs.new(msg).body
       when Fluent::Plugin::Opentelemetry::RECORD_TYPE_METRICS
         uri = http_metrics_endpoint
-        body = Fluent::Plugin::Opentelemetry::Request::Metrics.new(msg).body
       when Fluent::Plugin::Opentelemetry::RECORD_TYPE_TRACES
         uri = http_traces_endpoint
-        body = Fluent::Plugin::Opentelemetry::Request::Traces.new(msg).body
       end
+      body = Fluent::Plugin::Opentelemetry::Request.decode_record(record, @logger).to_proto
     rescue Google::Protobuf::ParseError => e
       # The message format does not comply with the OpenTelemetry protocol.
       raise ::Fluent::UnrecoverableError, e.message
