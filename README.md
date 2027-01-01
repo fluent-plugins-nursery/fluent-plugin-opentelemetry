@@ -96,6 +96,8 @@ The input creates all threads of `thread_pool_size` at startup, and each thread 
 > [!WARNING]
 > This changes the behavior of an existing configuration that has `<grpc>`. The input used 30 threads in v0.5.4 or earlier, and it now uses 100 by default. When the number of threads or the memory is limited, for example in a container, Fluentd can stop and restart repeatedly. Set `thread_pool_size 30` to use the same number of threads as before.
 
+All clients share the threads of `thread_pool_size`, so one client can use all of them and block the others. When the port is reachable from an untrusted network, set `client_cert_auth true` in `<transport tls>` to accept only clients that have a certificate, or restrict the source addresses with a firewall.
+
 * `<transport>` section
 
 Refer [Config: Transport Section](https://docs.fluentd.org/configuration/transport-section)
