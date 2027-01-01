@@ -66,6 +66,8 @@ class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
     channel_args["grpc.keepalive_time_ms"] = grpc_config.keepalive_time * 1000
     channel_args["grpc.keepalive_timeout_ms"] = grpc_config.keepalive_timeout * 1000
     channel_args["grpc.keepalive_permit_without_calls"] = 1
+    # gRPC replaces the status with RESOURCE_EXHAUSTED when the error message exceeds this limit, 8KB by default.
+    channel_args["grpc.max_metadata_size"] = 64 * 1024
     credentials = Fluent::Plugin::Opentelemetry::GrpcTLS.channel_credentials(@transport_config)
     @services = {
       Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS => ServiceStub::Logs.new(@grpc_config.endpoint, credentials, channel_args: channel_args),
@@ -104,8 +106,8 @@ class Fluent::Plugin::Opentelemetry::GrpcOutputHandler
     # The value is an Array when the peer sends the trailer more than once.
     Array(error.metadata["grpc-status-details-bin"]).any? do |status|
       Google::Rpc::Status.decode(status).details.any? { |detail| detail.is(Google::Rpc::RetryInfo) }
+    rescue Google::Protobuf::ParseError
+      false
     end
-  rescue Google::Protobuf::ParseError
-    false
   end
 end

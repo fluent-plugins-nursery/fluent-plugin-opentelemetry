@@ -182,14 +182,17 @@ if defined?(GRPC)
     end
 
     sub_test_case "error response" do
-      def retry_info_status
-        retry_info = Google::Rpc::RetryInfo.new(retry_delay: Google::Protobuf::Duration.new(seconds: 1))
+      def encode_status(detail)
         status = Google::Rpc::Status.new(
           code: GRPC::Core::StatusCodes::RESOURCE_EXHAUSTED,
           message: "error",
-          details: [Google::Protobuf::Any.pack(retry_info)]
+          details: [Google::Protobuf::Any.pack(detail)]
         )
         Google::Rpc::Status.encode(status)
+      end
+
+      def retry_info_status
+        encode_status(Google::Rpc::RetryInfo.new(retry_delay: Google::Protobuf::Duration.new(seconds: 1)))
       end
 
       def config_with_retryable_status_codes(codes)
@@ -241,6 +244,12 @@ if defined?(GRPC)
         assert_match(/got unrecoverable error response from '127.0.0.1:#{@port}', #{error_class}: .*reason/, error.message)
       end
 
+      def test_retryable_error_with_long_message
+        assert_raise(GRPC::Unavailable) do
+          write_logs_with_error(GRPC::Unavailable.new("x" * 20_000))
+        end
+      end
+
       data("single trailer" => 1, "duplicated trailer" => 2)
       def test_resource_exhausted_with_retry_info_is_retryable(count)
         metadata = { "grpc-status-details-bin" => [retry_info_status] * count }
@@ -250,9 +259,33 @@ if defined?(GRPC)
         end
       end
 
+      def test_resource_exhausted_with_retry_info_after_broken_trailer
+        metadata = { "grpc-status-details-bin" => ["broken", retry_info_status] }
+
+        assert_raise(GRPC::ResourceExhausted) do
+          write_logs_with_error(GRPC::ResourceExhausted.new("error", metadata))
+        end
+      end
+
       def test_resource_exhausted_with_broken_status_details
         assert_raise(Fluent::UnrecoverableError) do
           write_logs_with_error(GRPC::ResourceExhausted.new("error", { "grpc-status-details-bin" => "broken" }))
+        end
+      end
+
+      def test_resource_exhausted_without_retry_info_in_status_details
+        metadata = { "grpc-status-details-bin" => encode_status(Google::Rpc::QuotaFailure.new) }
+
+        assert_raise(Fluent::UnrecoverableError) do
+          write_logs_with_error(GRPC::ResourceExhausted.new("error", metadata))
+        end
+      end
+
+      def test_retry_info_is_ignored_for_other_codes
+        metadata = { "grpc-status-details-bin" => retry_info_status }
+
+        assert_raise(Fluent::UnrecoverableError) do
+          write_logs_with_error(GRPC::InvalidArgument.new("error", metadata))
         end
       end
 
