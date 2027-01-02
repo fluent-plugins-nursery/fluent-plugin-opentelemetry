@@ -1,5 +1,19 @@
 ## [Unreleased]
 
+## [0.6.1] - 2027-01-02
+
+Improvements:
+
+- gRPC support is no longer experimental (PR #71)
+- out_opentelemetry: warn when unknown fields or enum names are ignored, because the receiver does not get them (PR #68)
+- Recommend `grpc` 1.84.1 or later to avoid known vulnerabilities (PR #65)
+
+Fixes:
+
+- out_opentelemetry: ignore unknown fields in grpc as in http, instead of failing all records in the request (PR #67)
+- in_opentelemetry: release the threads of gRPC clients that went down, in about 2 minutes (PR #66)
+- out_opentelemetry: stop repeating the "Skipped invalid records" warning with `<match **>` (PR #69)
+
 ## [0.6.0] - 2027-01-01
 
 Breaking Changes:
