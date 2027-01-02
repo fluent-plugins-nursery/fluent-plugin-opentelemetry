@@ -210,7 +210,7 @@ Use `grpc` 1.84.1 or later. Some older versions trust compromised CA certificate
 | keepalive_time         | integer | The interval in seconds to send gRPC keepalive pings.                | `30`             |
 | keepalive_timeout      | integer | The timeout in seconds to wait for a keepalive ping acknowledgement. | `10`             |
 
-`keepalive_timeout` has no effect with `grpc` 1.86.0 or earlier. gRPC waits for 60 seconds regardless of the value.
+With `grpc` 1.86.0 or earlier, `keepalive_timeout` has no effect when the receiver hangs but the connection stays open. gRPC waits for 60 seconds in that case.
 
 | parameter | type   | description                               | available values | default |
 |-----------|--------|-------------------------------------------|------------------|---------|
