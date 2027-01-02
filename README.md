@@ -210,11 +210,11 @@ Use `grpc` 1.84.1 or later. Some older versions trust compromised CA certificate
 | keepalive_time         | integer | The interval in seconds to send gRPC keepalive pings.                | `30`             |
 | keepalive_timeout      | integer | The timeout in seconds to wait for a keepalive ping acknowledgement. | `10`             |
 
-With `grpc` 1.86.0 or earlier, `keepalive_timeout` has no effect when the receiver hangs but the connection stays open. gRPC waits for 60 seconds in that case.
-
 | parameter | type   | description                               | available values | default |
 |-----------|--------|-------------------------------------------|------------------|---------|
 | compress  | enum   | The option to compress gRPC request body  | `text` / `gzip`  | `text`  |
+
+With `grpc` 1.86.0 or earlier, `keepalive_timeout` may have no effect when the receiver hangs but the connection stays open. gRPC then waits for 60 seconds after it sends a ping. A large request can still fail after `keepalive_timeout`.
 
 The default of `retryable_status_codes` follows [the OTLP specification](https://opentelemetry.io/docs/specs/otlp/#failures). `RESOURCE_EXHAUSTED` is also retried when the server returns `RetryInfo`. Other gRPC status codes raise UnrecoverableError. A value you set replaces the default list, so keep the default codes when you add another one.
 
