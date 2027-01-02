@@ -81,9 +81,6 @@ This requires to receive data via gRPC.
 It needs to install `grpc` gem manually to use this feature.
 Use `grpc` 1.84.1 or later. In some older versions, a small compressed message can use a large amount of memory regardless of `message_size_limit` ([GHSA-hf3w-6hpw-qp67](https://github.com/grpc/grpc/security/advisories/GHSA-hf3w-6hpw-qp67)).
 
-> [!WARNING]
-> Now, gRPC feature status is experimental.
-
 | parameter          | type    | description                                                                                                           | default       |
 |--------------------|---------|-----------------------------------------------------------------------------------------------------------------------|---------------|
 | bind               | string  | The address to bind to                                                                                                | `0.0.0.0`     |
@@ -205,20 +202,19 @@ This requires to send data via gRPC.
 It needs to install `grpc` gem manually to use this feature.
 Use `grpc` 1.84.1 or later. Some older versions trust compromised CA certificates when `ca_path` is not set ([GHSA-p3vr-xp4c-r8fh](https://github.com/grpc/grpc/security/advisories/GHSA-p3vr-xp4c-r8fh)).
 
-> [!WARNING]
-> Now, gRPC feature status is experimental.
-
 | parameter              | type    | description                                                          | default          |
 |------------------------|---------|----------------------------------------------------------------------|------------------|
 | endpoint               | string  | The endpoint for gRPC request                                        | `127.0.0.1:4317` |
 | retryable_status_codes | array   | The list of retryable gRPC status codes                              | `["CANCELLED", "DEADLINE_EXCEEDED", "ABORTED", "OUT_OF_RANGE", "UNAVAILABLE", "DATA_LOSS"]` |
 | timeout                | integer | The maximum time (seconds) to wait a response from the server        | `60`             |
 | keepalive_time         | integer | The interval in seconds to send gRPC keepalive pings.                | `30`             |
-| keepalive_timeout      | integer | The timeout in seconds to wait for a keepalive ping acknowledgement. | `15`             |
+| keepalive_timeout      | integer | The timeout in seconds to wait for a keepalive ping acknowledgement. | `10`             |
 
 | parameter | type   | description                               | available values | default |
 |-----------|--------|-------------------------------------------|------------------|---------|
 | compress  | enum   | The option to compress gRPC request body  | `text` / `gzip`  | `text`  |
+
+With `grpc` 1.86.0 or earlier, `keepalive_timeout` may have no effect when the receiver hangs but the connection stays open. gRPC then waits for 60 seconds after it sends a ping. A large request can still fail after `keepalive_timeout`.
 
 The default of `retryable_status_codes` follows [the OTLP specification](https://opentelemetry.io/docs/specs/otlp/#failures). `RESOURCE_EXHAUSTED` is also retried when the server returns `RetryInfo`. Other gRPC status codes raise UnrecoverableError. A value you set replaces the default list, so keep the default codes when you add another one.
 
